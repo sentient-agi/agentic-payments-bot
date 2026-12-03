@@ -43,6 +43,12 @@ protocols:
       # Default price in asset base units (e.g. "1000000" = 1 USDC with 6 decimals)
       default_price: "1000000"
       default_description: "Access to premium agentic data feed"
+    vet402:
+      enabled: true
+      api_url: "https://vet402.com/api/v1"
+      decision_store: "data/vet402-decisions.jsonl"
+      on_refuse: fail_transaction
+      network: base-sepolia
   ap2:
     enabled: true
     mandate_issuer: "https://your-ap2-issuer.example.com"
@@ -55,6 +61,8 @@ protocols:
       enabled: true
       # Agent ID used when this service acts as an AP2 client
       agent_id: "openclaw-payments-agent"
+    vet402:
+      enabled: true
   mpp:
     enabled: true
     merchant_id: "agentic-payments-bot"
@@ -67,6 +75,8 @@ protocols:
     # pay_to: "0xYOUR_WALLET_ADDRESS"
     # signing_secret: "replace-in-production" # or set MPP_SIGNING_SECRET env var
     timeout_ms: 15000
+    vet402:
+      enabled: true
 
 # Web3 Configuration
 web3:
@@ -242,3 +252,8 @@ web_api:
 cli:
   interactive_confirmation: true
   colored_output: true
+
+# ルート attestation（既定 off）。デモで ON にする値は config/demo.yaml
+attestation:
+  enabled: false
+  verify_base_url: "https://verify.eigencloud.xyz"

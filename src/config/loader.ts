@@ -13,6 +13,33 @@ const TimeRestrictionSchema = z.object({
   allowed_days: z.array(z.number()),
 });
 
+const Vet402GateSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    api_url: z.string().url().default("https://vet402.com/api/v1"),
+    decision_store: z.string().optional(),
+    on_refuse: z.enum(["fail_transaction", "audit_only"]).default("fail_transaction"),
+    network: z.string().optional(),
+    source: z.string().default("agentic-payments-bot"),
+    /**
+     * 記録のない売り手の許可デモ経路。本線は pay_fn_allow_unknown（§1.4.1）。未設定時は bot は記録なし URL を拒否する（SDK 既定・台本どおり）。
+     */
+    unknown_seller_demo: z
+      .enum(["unset", "pay_fn_allow_unknown", "pay_or_refuse_caller_policy"])
+      .default("unset"),
+  })
+  .default({ enabled: false });
+
+/** 提出デモで Eigen 署名 URL を README に載せるときだけ有効化（任意） */
+const AttestationGateSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    verify_base_url: z.string().url().default("https://verify.eigencloud.xyz"),
+    /** TEE アプリの公開エンドポイント（deploy 後に YAML へ。未設定なら attestation ルートは登録しない） */
+    attest_api_url: z.string().url().optional(),
+  })
+  .default({ enabled: false });
+
 const PolicyRulesSchema = z.object({
   single_transaction: z.object({ max_amount_usd: z.number() }),
   daily: z.object({
@@ -66,6 +93,7 @@ const ConfigSchema = z.object({
         default_price: z.string().default("1000000"),
         default_description: z.string().default("Access to premium agentic data feed"),
       }).default({ enabled: false, pay_to_address: "0x0000000000000000000000000000000000000001", default_price: "1000000", default_description: "Access to premium agentic data feed" }),
+      vet402: Vet402GateSchema.optional(),
     }).passthrough(),
     ap2: z.object({
       enabled: z.boolean(),
@@ -77,6 +105,7 @@ const ConfigSchema = z.object({
         enabled: z.boolean().default(false),
         agent_id: z.string().default("openclaw-payments-agent"),
       }).default({ enabled: false, agent_id: "openclaw-payments-agent" }),
+      vet402: Vet402GateSchema.optional(),
     }).passthrough(),
     mpp: z.object({
       enabled: z.boolean().default(true),
@@ -89,6 +118,7 @@ const ConfigSchema = z.object({
       pay_to: z.string().optional(),
       signing_secret: z.string().optional(),
       timeout_ms: z.number().int().positive().default(15000),
+      vet402: Vet402GateSchema.optional(),
     }).default({}),
   }),
   web3: z.record(
@@ -167,6 +197,14 @@ const ConfigSchema = z.object({
     interactive_confirmation: z.boolean(),
     colored_output: z.boolean(),
   }),
+  wallets: z
+    .record(
+      z.object({
+        payer_public_address: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
+      })
+    )
+    .optional(),
+  attestation: AttestationGateSchema.optional(),
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
