@@ -19,6 +19,7 @@ dist/
 # Runtime data
 data/
 logs/
+artifacts/
 *.db
 *.db-wal
 *.db-shm

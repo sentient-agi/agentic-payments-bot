@@ -31,6 +31,9 @@ import {
   TransactionRecord,
 } from "./db/transactions";
 import { retrieveAndDecrypt } from "./kms/aws-kms";
+import { runVet402AllowViaPay, runVet402PayOrRefuse } from "./protocols/x402/vet402-pay-or-refuse";
+import { runVet402CheckUrl } from "./protocols/vet402/vet402-check-url";
+import { markMppVet402GatePassed } from "./protocols/mpp/vet402-gate-pass";
 import type { Address, Hash, Hex } from "viem";
 
 // ─── Initialize ─────────────────────────────────────────────────────────────
@@ -392,6 +395,75 @@ async function executeX402ClientPayment(
     network: details.network,
   });
 
+  const amountUsd = estimateUsdAmount(
+    Number(details.maxAmountRequired),
+    details.asset ?? "USDC",
+  );
+  const vet402Ctx = {
+    intent,
+    walletKeyAlias,
+    txId: tx.id,
+    amountUsd,
+    payee: details.payTo,
+  };
+
+  const allowRes = await runVet402AllowViaPay(vet402Ctx);
+  if (allowRes) {
+    if (allowRes.status === "paid" && allowRes.txHash) {
+      updateTransactionStatus(tx.id, "executed", { tx_hash: allowRes.txHash });
+      auditLog("info", "payment", "x402_client_payment_completed", {
+        tx_id: tx.id,
+        txHash: allowRes.txHash,
+        resource: intent.recipient,
+      });
+      return { success: true, txHash: allowRes.txHash };
+    }
+    if (allowRes.status === "no_payment_required") {
+      updateTransactionStatus(tx.id, "executed");
+      return { success: true };
+    }
+    const refused = allowRes.status === "refused";
+    updateTransactionStatus(tx.id, "failed", {
+      error_message: refused
+        ? "vet402 refused before signing"
+        : "vet402 paid path failed after signing",
+      tx_hash: allowRes.txHash ?? undefined,
+    });
+    return {
+      success: false,
+      error: refused ? "vet402 refused before signing" : "vet402 settle failed",
+      txHash: allowRes.txHash ?? undefined,
+    };
+  }
+
+  const por = await runVet402PayOrRefuse(vet402Ctx);
+
+  if (por) {
+    if (por.status === "refused") {
+      updateTransactionStatus(tx.id, "failed", {
+        error_message: "vet402 refused before signing",
+      });
+      auditLog("info", "payment", "vet402_pay_or_refuse_refused", { tx_id: tx.id });
+      return { success: false, error: "vet402 refused before signing" };
+    }
+    if (por.status === "paid" && por.txHash) {
+      updateTransactionStatus(tx.id, "executed", { tx_hash: por.txHash });
+      auditLog("info", "payment", "x402_client_payment_completed", {
+        tx_id: tx.id,
+        txHash: por.txHash,
+        resource: intent.recipient,
+      });
+      return { success: true, txHash: por.txHash };
+    }
+    if (por.status === "failed") {
+      updateTransactionStatus(tx.id, "failed", {
+        error_message: "vet402 paid path failed after signing",
+        tx_hash: por.txHash ?? undefined,
+      });
+      return { success: false, error: "vet402 settle failed", txHash: por.txHash ?? undefined };
+    }
+  }
+
   // 2. Decrypt the wallet private key through the configured KMS backend
   //    (AWS KMS / OS Keyring / D-Bus Secret Service / GPG / Local AES).
   //    `retrieveAndDecrypt` is the single choke-point for all provider types —
@@ -500,6 +572,18 @@ async function executeAP2ClientPayment(
   const agentId = config.protocols.ap2.server.agent_id;
   const mandate = client.createMandate(intent, agentId);
 
+  const checkUrl = intent.recipient.startsWith("http")
+    ? intent.recipient
+    : String(mandate.intent.recipient.id);
+  const chk = await runVet402CheckUrl(checkUrl, tx.id);
+  if (!chk.allowed) {
+    updateTransactionStatus(tx.id, "failed", {
+      error_message: `vet402 blocked AP2 before mandate signature: ${chk.recommendation ?? ""}`,
+    });
+    auditLog("info", "payment", "vet402_ap2_blocked", { tx_id: tx.id, url: checkUrl });
+    return { success: false, error: "vet402 blocked AP2 mandate signing" };
+  }
+
   // 2. Sign the mandate via the credential provider
   const signedMandate = await client.requestMandateSignature(mandate);
 
@@ -581,6 +665,43 @@ async function executeMPPClientPayment(
 
   // 2. Ask the merchant to issue an invoice binding intent → quote.
   const invoice = await client.createInvoice(intent, quote);
+
+  const targetUrl =
+    invoice.resource ??
+    (quote as { resource?: string }).resource ??
+    intent.recipient;
+  if (invoice.rail === "x402") {
+    const amountUsd = estimateUsdAmount(Number(invoice.amount), invoice.asset ?? "USDC");
+    const por = await runVet402PayOrRefuse({
+      intent: { ...intent, recipient: targetUrl },
+      walletKeyAlias,
+      txId: tx.id,
+      amountUsd,
+      payee: invoice.pay_to ?? "",
+    });
+    if (por?.status === "refused") {
+      updateTransactionStatus(tx.id, "failed", { error_message: "vet402 refused MPP x402 rail" });
+      return { success: false, error: "vet402 refused MPP x402 rail" };
+    }
+    if (por?.status === "failed") {
+      updateTransactionStatus(tx.id, "failed", {
+        error_message: "vet402 paid path failed after signing",
+        tx_hash: por.txHash ?? undefined,
+      });
+      return { success: false, error: "vet402 settle failed" };
+    }
+    if (por && (por.status === "paid" || por.signed)) {
+      markMppVet402GatePassed(invoice.invoice_id);
+    }
+  } else {
+    const chk = await runVet402CheckUrl(targetUrl, tx.id);
+    if (!chk.allowed) {
+      updateTransactionStatus(tx.id, "failed", {
+        error_message: `vet402 check blocked: ${chk.recommendation ?? "unknown"}`,
+      });
+      return { success: false, error: "vet402 check blocked settle" };
+    }
+  }
 
   // 3. Settle the invoice using the appropriate underlying rail.
   //    For `rail: "x402"` MPP delegates to x402 (EIP-3009 signed auth).

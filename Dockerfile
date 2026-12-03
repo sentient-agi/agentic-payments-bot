@@ -51,7 +51,7 @@ RUN groupadd --gid 1001 openclaw && \
     useradd --uid 1001 --gid openclaw --shell /bin/bash --create-home openclaw
 
 # ── Install OpenClaw globally ────────────────────────────────────────────
-RUN npm install -g openclaw@latest
+RUN npm install -g openclaw@2026.10.33
 
 # ── Set up the payment skill ────────────────────────────────────────────
 WORKDIR /app/agentic-payments-bot

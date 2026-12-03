@@ -19,6 +19,7 @@ import {
 } from "./protocols/x402/server";
 import { ap2Router } from "./protocols/ap2/server";
 import { mppRouter } from "./protocols/mpp/server";
+import { registerAttestationRoutes } from "./routes/attestation-proxy";
 
 const configPath = process.env.CONFIG_PATH ?? "config/default.yaml";
 bootstrap(configPath);
@@ -28,6 +29,10 @@ const logger = getLogger();
 const app = express();
 
 app.use(express.json());
+
+// §1.11. src/index.ts には Express の app が無いので、bootstrap の直後でここだけ登録する。
+// attestation.enabled が false、または attest_api_url が無いときはルートを足さない。
+registerAttestationRoutes(app);
 
 // ── CORS ────────────────────────────────────────────────────────────────────
 

@@ -332,6 +332,12 @@ User/Agent input
 
 **A quick start guide with Docker and Docker Compose.**
 
+Local demo and jest use `config/demo.yaml` (vet402 gate on, `unknown_seller_demo: pay_fn_allow_unknown`, local AES). `config/default.yaml` keeps the vet402 blocks and leaves attestation off. Do not put the demo wallet or `local-aes` override into an upstream diff.
+
+```bash
+npm run cli -- --config config/demo.yaml
+```
+
 ### Usage
 
 **Quick start (dry-run, no credentials needed):**

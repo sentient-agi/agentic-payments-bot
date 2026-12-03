@@ -9,6 +9,7 @@ import { getConfig } from "../../config/loader";
 import { getLogger } from "../../logging/logger";
 import { auditLog } from "../../db/audit";
 import { retrieveAndDecrypt } from "../../kms/aws-kms";
+import { consumeMppVet402GatePassed } from "./vet402-gate-pass";
 import { signEip3009TransferAuthorization } from "../x402/eip3009";
 import type { X402PaymentPayload } from "../x402/client";
 import type { PaymentIntent } from "../router";
@@ -238,6 +239,16 @@ export class MPPClient {
       case "x402": {
         if (!invoice.network || !invoice.asset || !invoice.pay_to) {
           throw new Error("MPP x402 rail requires network/asset/pay_to in invoice");
+        }
+        const cfg = getConfig();
+        /* 二重柵: vet402 有効でゲート通過印が無いときだけ落とす（ALLOW 経路は settle まで通す） */
+        if (
+          cfg.protocols.mpp?.vet402?.enabled &&
+          !consumeMppVet402GatePassed(invoice.invoice_id)
+        ) {
+          throw new Error(
+            "MPP x402 signing requires vet402 gate pass mark from executeMPPClientPayment",
+          );
         }
         const alias = options.walletKeyAlias ?? "default_wallet";
         const privateKey = (await retrieveAndDecrypt(alias)) as Hex;

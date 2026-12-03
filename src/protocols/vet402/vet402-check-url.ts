@@ -1,0 +1,51 @@
+import type { CheckResult } from "vet402";
+import { getConfig } from "../../config/loader";
+import { auditLog } from "../../db/audit";
+
+type CheckFn = (url: string, opts?: { apiUrl?: string; fetch?: typeof fetch }) => Promise<CheckResult>;
+
+let checkOverride: CheckFn | null = null;
+
+/**
+ * Jest は CJS、`vet402` は import 条件だけの ESM なので、動的 import をテストから差し替える。
+ * JEST_WORKER_ID があるときに未設定なら、実ネットワークへ出さない。
+ */
+export function setVet402CheckForTests(fn: CheckFn | null): void {
+  checkOverride = fn;
+}
+
+async function loadCheck(): Promise<CheckFn> {
+  if (checkOverride) return checkOverride;
+  if (process.env.JEST_WORKER_ID) {
+    throw new Error("vet402 check override was not set; refusing to call the network from jest");
+  }
+  const mod = await import("vet402");
+  return mod.check;
+}
+
+export async function runVet402CheckUrl(
+  url: string,
+  txId: string,
+): Promise<{ allowed: boolean; recommendation?: string }> {
+  const cfg = getConfig();
+  const ap2Gate = cfg.protocols.ap2.vet402;
+  const mppGate = cfg.protocols.mpp?.vet402;
+  const gate = ap2Gate?.enabled ? ap2Gate : mppGate?.enabled ? mppGate : undefined;
+  if (!gate?.enabled) return { allowed: true };
+
+  const check = await loadCheck();
+  // vet402@0.1.8 の check は check(url, opts)。計画書の check({ url, apiUrl, fetch }) とは引数が違う。
+  const res = await check(url, {
+    apiUrl: gate.api_url ?? "https://vet402.com/api/v1",
+    fetch,
+  });
+  const degraded = "degraded" in res && res.degraded === true;
+  const allowed = res.recommendation === "ALLOW" && !degraded;
+  auditLog("info", "payment", "vet402_check_url", {
+    tx_id: txId,
+    url,
+    recommendation: res.recommendation,
+    allowed,
+  });
+  return { allowed, recommendation: res.recommendation };
+}
