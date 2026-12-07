@@ -45,7 +45,7 @@ protocols:
       default_price: "1000000"
       default_description: "Access to premium agentic data feed"
     vet402:
-      enabled: true
+      enabled: false  # opt in; x402 also needs wallets.<alias>.payer_public_address
       api_url: "https://vet402.com/api/v1"
       decision_store: "data/vet402-decisions.jsonl"
       on_refuse: fail_transaction
@@ -63,7 +63,7 @@ protocols:
       # Agent ID used when this service acts as an AP2 client
       agent_id: "openclaw-payments-agent"
     vet402:
-      enabled: true
+      enabled: false  # opt in; x402 also needs wallets.<alias>.payer_public_address
   mpp:
     enabled: true
     merchant_id: "agentic-payments-bot"
@@ -77,7 +77,7 @@ protocols:
     # signing_secret: "replace-in-production" # or set MPP_SIGNING_SECRET env var
     timeout_ms: 15000
     vet402:
-      enabled: true
+      enabled: false  # opt in; x402 also needs wallets.<alias>.payer_public_address
 
 # Web3 Configuration
 web3:

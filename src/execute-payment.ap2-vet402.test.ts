@@ -52,4 +52,36 @@ describe("executePayment AP2 vet402", () => {
     expect(stored?.status).toBe("failed");
     expect(sign).not.toHaveBeenCalled();
   });
+
+  test("AP2 ALLOW reaches mandate signature once", async () => {
+    // Stop right after signing so the test does not need a credential provider.
+    const sign = jest
+      .spyOn(AP2Client.prototype, "requestMandateSignature")
+      .mockRejectedValue(new Error("stop after signature"));
+    setVet402CheckForTests(
+      jest.fn().mockResolvedValue({
+        recommendation: "ALLOW",
+        reasonCodes: [],
+        verifiedTerms: null,
+        resourceId: "res-ap2-allow",
+        evidenceUrl: "https://vet402.com/observatory/e/res-ap2-allow",
+        retrievedAt: new Date().toISOString(),
+        scoredAt: new Date().toISOString(),
+      }),
+    );
+
+    await executePayment(
+      {
+        protocol: "ap2",
+        action: "pay",
+        amount: "1",
+        currency: "USDC",
+        recipient: "https://seller.example/x402/news",
+        gateway: "ap2",
+      },
+      "web_api",
+    ).catch(() => undefined);
+
+    expect(sign).toHaveBeenCalledTimes(1);
+  });
 });
