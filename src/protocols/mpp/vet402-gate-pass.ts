@@ -10,7 +10,7 @@ export function consumeMppVet402GatePassed(invoiceId: string): boolean {
   return true;
 }
 
-/** jest が invoice id を共有しても前の印が残らないようにする。 */
+/** Clears earlier pass marks so jest runs that reuse an invoice id start clean. */
 export function clearMppVet402GateForTests(): void {
   passed.clear();
 }

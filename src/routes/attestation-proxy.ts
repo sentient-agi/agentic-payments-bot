@@ -29,8 +29,8 @@ function writeRefuseArtifact(body: unknown): void {
 }
 
 /**
- * POST /attest/resource。attestation.enabled かつ attest_api_url があるときだけ登録する。
- * 戻り値は登録したかどうか（テストが 404 を見る）。
+ * POST /attest/resource. Registered only when attestation.enabled is true and attest_api_url is set.
+ * Returns whether the route was registered (tests check for 404 otherwise).
  */
 export function registerAttestationRoutes(app: Express): boolean {
   const att = getConfig().attestation;

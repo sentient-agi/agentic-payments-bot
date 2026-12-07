@@ -7,8 +7,8 @@ type CheckFn = (url: string, opts?: { apiUrl?: string; fetch?: typeof fetch }) =
 let checkOverride: CheckFn | null = null;
 
 /**
- * Jest は CJS、`vet402` は import 条件だけの ESM なので、動的 import をテストから差し替える。
- * JEST_WORKER_ID があるときに未設定なら、実ネットワークへ出さない。
+ * Jest runs CommonJS and `vet402` is ESM-only, so tests replace the dynamic import.
+ * Under JEST_WORKER_ID with no replacement set, no real network call is made.
  */
 export function setVet402CheckForTests(fn: CheckFn | null): void {
   checkOverride = fn;
@@ -34,7 +34,7 @@ export async function runVet402CheckUrl(
   if (!gate?.enabled) return { allowed: true };
 
   const check = await loadCheck();
-  // vet402@0.1.8 の check は check(url, opts)。計画書の check({ url, apiUrl, fetch }) とは引数が違う。
+  // In vet402@0.1.8 the signature is check(url, opts), not check({ url, apiUrl, fetch }).
   const res = await check(url, {
     apiUrl: gate.api_url ?? "https://vet402.com/api/v1",
     fetch,

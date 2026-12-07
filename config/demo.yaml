@@ -1,7 +1,7 @@
-# demo.yaml — git 追跡するが上流 PR のファイル一覧に含めない（§1.2.1）
-# ローカルの jest とデモ専用。kms.provider と payer_public_address は上流 default.yaml に載せない。
-# payer_public_address は公開の Hardhat/Anvil アカウント 0（資金も秘密鍵もこのファイルには無い）。
-# §3.4 の faucet アドレスは今回の範囲外なので未設定。attestation は host が無いので既定 off（§4 は今回やらない）。
+# demo.yaml: local jest and demo config. Not part of the upstream pull request.
+# kms.provider and payer_public_address stay here and are not added to default.yaml.
+# payer_public_address is the public Hardhat/Anvil account 0. No funds and no private key are in this file.
+# Attestation is off by default because no TEE host is configured.
 
 # Agentic Payments Skill Configuration
 
@@ -54,7 +54,7 @@ protocols:
       decision_store: "data/vet402-decisions.jsonl"
       on_refuse: fail_transaction
       network: base-sepolia
-      unknown_seller_demo: pay_fn_allow_unknown  # §1.4.1 本線。実払い（§3）は今回やらない
+      unknown_seller_demo: pay_fn_allow_unknown  # allow sellers with no record in the demo only
   ap2:
     enabled: true
     mandate_issuer: "https://your-ap2-issuer.example.com"
@@ -261,10 +261,10 @@ cli:
 
 wallets:
   default_wallet:
-    # Public Hardhat account 0. Not a funded key. §3.4 faucet address is out of scope.
+    # Public Hardhat account 0. Not a funded key.
     payer_public_address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
 
-# attestation stays off: no Eigen TEE host in this session (§4). Route tests supply their own URL.
+# attestation stays off: no TEE host is configured. Route tests supply their own URL.
 attestation:
   enabled: false
   verify_base_url: "https://verify.eigencloud.xyz"

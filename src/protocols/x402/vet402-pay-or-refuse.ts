@@ -10,7 +10,7 @@ export type Vet402X402Context = {
   walletKeyAlias: string;
   txId: string;
   amountUsd: number;
-  /** discoverPaymentRequirements の戻り。payee は details.payTo */
+  /** Result of discoverPaymentRequirements. The payee is details.payTo. */
   payee: string;
 };
 
@@ -60,7 +60,7 @@ function assertNotUnmockedJest(what: string): void {
 async function loadPayOrRefuse(): Promise<PayOrRefuseFn> {
   if (payOrRefuseOverride) return payOrRefuseOverride;
   assertNotUnmockedJest("payOrRefuse");
-  // vet402 は exports.import のみ。このボットは module: commonjs なので require できない。
+  // vet402 ships only an ESM import export. This bot builds as CommonJS, so it cannot require() it.
   const mod = await import("vet402/buyer");
   return mod.payOrRefuse as PayOrRefuseFn;
 }
@@ -96,7 +96,7 @@ function walletAddress(walletKeyAlias: string): string {
   return walletCfg.payer_public_address;
 }
 
-/** 自前 paywall かつ unknown_seller_demo が pay_fn_allow_unknown のときだけ pay()。それ以外は null。 */
+/** Calls pay() only for a self-hosted paywall with unknown_seller_demo set to pay_fn_allow_unknown. Otherwise returns null. */
 export async function runVet402AllowViaPay(
   ctx: Vet402X402Context,
 ): Promise<PayResult | null> {
@@ -111,7 +111,7 @@ export async function runVet402AllowViaPay(
     payerPublicAddress: walletAddress(ctx.walletKeyAlias),
   });
   const pay = await loadPay();
-  // @vet402/sdk@0.10.6 の PayOptions に source は無い。decisionStore はある。
+  // PayOptions in @vet402/sdk@0.10.6 has decisionStore but no source field.
   const result = await pay(ctx.intent.recipient, { method: "GET" }, {
     account,
     allowUnknown: true,

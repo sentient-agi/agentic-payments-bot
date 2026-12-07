@@ -241,7 +241,7 @@ export class MPPClient {
           throw new Error("MPP x402 rail requires network/asset/pay_to in invoice");
         }
         const cfg = getConfig();
-        /* 二重柵: vet402 有効でゲート通過印が無いときだけ落とす（ALLOW 経路は settle まで通す） */
+        /* Second guard: fail only when vet402 is enabled and no gate pass mark exists (the allow path settles normally). */
         if (
           cfg.protocols.mpp?.vet402?.enabled &&
           !consumeMppVet402GatePassed(invoice.invoice_id)

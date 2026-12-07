@@ -6,7 +6,7 @@ import { getAddress } from "viem";
 
 export type LazySignerOptions = {
   walletKeyAlias: string;
-  /** config wallets.<alias>.payer_public_address（KMS と対になる公開アドレス） */
+  /** config wallets.<alias>.payer_public_address (the public address paired with the KMS key) */
   payerPublicAddress: string;
 };
 

@@ -253,7 +253,7 @@ cli:
   interactive_confirmation: true
   colored_output: true
 
-# ルート attestation（既定 off）。デモで ON にする値は config/demo.yaml
+# Attestation route (off by default). See config/demo.yaml for demo values.
 attestation:
   enabled: false
   verify_base_url: "https://verify.eigencloud.xyz"

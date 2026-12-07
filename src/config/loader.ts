@@ -22,7 +22,7 @@ const Vet402GateSchema = z
     network: z.string().optional(),
     source: z.string().default("agentic-payments-bot"),
     /**
-     * 記録のない売り手の許可デモ経路。本線は pay_fn_allow_unknown（§1.4.1）。未設定時は bot は記録なし URL を拒否する（SDK 既定・台本どおり）。
+     * Demo path for sellers with no vet402 record. Use pay_fn_allow_unknown. When unset, the bot refuses URLs with no record (SDK default).
      */
     unknown_seller_demo: z
       .enum(["unset", "pay_fn_allow_unknown", "pay_or_refuse_caller_policy"])
@@ -30,12 +30,12 @@ const Vet402GateSchema = z
   })
   .default({ enabled: false });
 
-/** 提出デモで Eigen 署名 URL を README に載せるときだけ有効化（任意） */
+/** Optional. Enable only to expose an EigenCompute attestation URL. */
 const AttestationGateSchema = z
   .object({
     enabled: z.boolean().default(false),
     verify_base_url: z.string().url().default("https://verify.eigencloud.xyz"),
-    /** TEE アプリの公開エンドポイント（deploy 後に YAML へ。未設定なら attestation ルートは登録しない） */
+    /** Public endpoint of the TEE app (set after deploy). When unset, the attestation route is not registered. */
     attest_api_url: z.string().url().optional(),
   })
   .default({ enabled: false });

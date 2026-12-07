@@ -5,7 +5,7 @@ module.exports = {
   roots: ["<rootDir>/src"],
   testMatch: ["**/*.test.ts"],
   clearMocks: true,
-  // better-sqlite3 のファイルをテスト間で共有する。並列だとロックする。
+  // Tests share one better-sqlite3 file, which locks under parallel workers.
   maxWorkers: 1,
   moduleFileExtensions: ["ts", "js", "json"],
   transform: {

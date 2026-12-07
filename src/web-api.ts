@@ -30,8 +30,8 @@ const app = express();
 
 app.use(express.json());
 
-// §1.11. src/index.ts には Express の app が無いので、bootstrap の直後でここだけ登録する。
-// attestation.enabled が false、または attest_api_url が無いときはルートを足さない。
+// src/index.ts has no Express app, so the attestation route is registered here, right after bootstrap.
+// The route is not added when attestation.enabled is false or attest_api_url is unset.
 registerAttestationRoutes(app);
 
 // ── CORS ────────────────────────────────────────────────────────────────────
