@@ -12,8 +12,8 @@ jest.mock("./kms/aws-kms", () => ({
   retrieveAndDecrypt: jest.fn(),
 }));
 
-const BLOCK_URL =
-  "https://market.datapackvibe.com/x402/assistant-ib26-weather-10-187";
+const BLOCK_URL = "https://seller.example/x402/weather";
+const OTHER_URL = "https://seller.example/x402/news";
 const SELF_URL = "http://127.0.0.1:3402/api/v1/x402/premium/data";
 const PAYEE = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 
@@ -117,6 +117,32 @@ describe("executePayment vet402 x402", () => {
     expect(pay.mock.calls[0][1]).toEqual({ method: "GET" });
     expect(pay.mock.calls[0][2].allowUnknown).toBe(true);
     expect(payOrRefuse).not.toHaveBeenCalled();
+    expect(retrieveAndDecrypt).not.toHaveBeenCalled();
+  });
+
+  test("executePayment x402 paid without txHash: no second signature", async () => {
+    jest
+      .spyOn(X402Client.prototype, "discoverPaymentRequirements")
+      .mockResolvedValue(details(OTHER_URL));
+    setPayOrRefuseForTests(
+      jest.fn().mockResolvedValue({
+        status: "paid",
+        signed: true,
+        txHash: null,
+        rail: "evm",
+        attested: false,
+        nonce: null,
+        challenge: null,
+        stored: false,
+        storeError: null,
+        svmTransaction: null,
+        decision: { recommendation: "ALLOW", reason_codes: [] },
+      }),
+    );
+
+    const result = await executePayment(intent(OTHER_URL), "web_api");
+
+    expect(result.success).toBe(true);
     expect(retrieveAndDecrypt).not.toHaveBeenCalled();
   });
 });

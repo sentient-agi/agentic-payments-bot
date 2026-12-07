@@ -1,3 +1,4 @@
+// Modified in this fork to add the vet402 pre-payment check (see README).
 // Main Orchestrator (OpenClaw Entry Point)
 //
 import "dotenv/config";
@@ -446,22 +447,21 @@ async function executeX402ClientPayment(
       auditLog("info", "payment", "vet402_pay_or_refuse_refused", { tx_id: tx.id });
       return { success: false, error: "vet402 refused before signing" };
     }
-    if (por.status === "paid" && por.txHash) {
-      updateTransactionStatus(tx.id, "executed", { tx_hash: por.txHash });
+    if (por.status === "paid") {
+      updateTransactionStatus(tx.id, "executed", { tx_hash: por.txHash ?? undefined });
       auditLog("info", "payment", "x402_client_payment_completed", {
         tx_id: tx.id,
         txHash: por.txHash,
         resource: intent.recipient,
       });
-      return { success: true, txHash: por.txHash };
+      return { success: true, txHash: por.txHash ?? undefined };
     }
-    if (por.status === "failed") {
-      updateTransactionStatus(tx.id, "failed", {
-        error_message: "vet402 paid path failed after signing",
-        tx_hash: por.txHash ?? undefined,
-      });
-      return { success: false, error: "vet402 settle failed", txHash: por.txHash ?? undefined };
-    }
+    // payOrRefuse owns this payment. Never fall through to a second signature.
+    updateTransactionStatus(tx.id, "failed", {
+      error_message: "vet402 paid path failed after signing",
+      tx_hash: por.txHash ?? undefined,
+    });
+    return { success: false, error: "vet402 settle failed", txHash: por.txHash ?? undefined };
   }
 
   // 2. Decrypt the wallet private key through the configured KMS backend
@@ -671,28 +671,15 @@ async function executeMPPClientPayment(
     (quote as { resource?: string }).resource ??
     intent.recipient;
   if (invoice.rail === "x402") {
-    const amountUsd = estimateUsdAmount(Number(invoice.amount), invoice.asset ?? "USDC");
-    const por = await runVet402PayOrRefuse({
-      intent: { ...intent, recipient: targetUrl },
-      walletKeyAlias,
-      txId: tx.id,
-      amountUsd,
-      payee: invoice.pay_to ?? "",
-    });
-    if (por?.status === "refused") {
-      updateTransactionStatus(tx.id, "failed", { error_message: "vet402 refused MPP x402 rail" });
+    // Check only. settleInvoice below makes the single EIP-3009 signature.
+    const chk = await runVet402CheckUrl(targetUrl, tx.id);
+    if (!chk.allowed) {
+      updateTransactionStatus(tx.id, "failed", {
+        error_message: `vet402 refused MPP x402 rail: ${chk.recommendation ?? "unknown"}`,
+      });
       return { success: false, error: "vet402 refused MPP x402 rail" };
     }
-    if (por?.status === "failed") {
-      updateTransactionStatus(tx.id, "failed", {
-        error_message: "vet402 paid path failed after signing",
-        tx_hash: por.txHash ?? undefined,
-      });
-      return { success: false, error: "vet402 settle failed" };
-    }
-    if (por && (por.status === "paid" || por.signed)) {
-      markMppVet402GatePassed(invoice.invoice_id);
-    }
+    markMppVet402GatePassed(invoice.invoice_id);
   } else {
     const chk = await runVet402CheckUrl(targetUrl, tx.id);
     if (!chk.allowed) {

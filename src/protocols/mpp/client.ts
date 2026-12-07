@@ -1,3 +1,4 @@
+// Modified in this fork to add the vet402 pre-payment check (see README).
 // MPP — Machine Payments Protocol — Client.
 //
 // Paying for external services that expose an MPP endpoint.

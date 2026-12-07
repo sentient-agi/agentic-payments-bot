@@ -1,3 +1,4 @@
+# Modified in this fork: the OpenClaw version is pinned.
 # ═══════════════════════════════════════════════════════════════════════════
 # Dockerfile — OpenClaw + Agentic Payment Skill (dual-service)
 #

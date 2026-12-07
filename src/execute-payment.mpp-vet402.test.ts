@@ -91,19 +91,17 @@ describe("executePayment MPP vet402", () => {
       }
       throw new Error(`unexpected fetch ${url}`);
     });
-    setPayOrRefuseForTests(
+    const payOrRefuse = jest.fn();
+    setPayOrRefuseForTests(payOrRefuse);
+    setVet402CheckForTests(
       jest.fn().mockResolvedValue({
-        status: "paid",
-        signed: true,
-        txHash: "0x" + "ab".repeat(32),
-        rail: "evm",
-        attested: false,
-        nonce: null,
-        challenge: null,
-        stored: false,
-        storeError: null,
-        svmTransaction: null,
-        decision: { recommendation: "ALLOW", reason_codes: [] },
+        recommendation: "ALLOW",
+        reasonCodes: [],
+        verifiedTerms: null,
+        resourceId: "res-allow",
+        evidenceUrl: "https://vet402.com/observatory/e/res-allow",
+        retrievedAt: new Date().toISOString(),
+        scoredAt: new Date().toISOString(),
       }),
     );
 
@@ -125,7 +123,44 @@ describe("executePayment MPP vet402", () => {
     expect(consume).toHaveBeenCalledWith(inv.invoice_id);
     expect(consume).toHaveReturnedWith(true);
     expect(gate.consumeMppVet402GatePassed(inv.invoice_id)).toBe(false);
+    // Only settleInvoice signs. The check path never pays the resource itself.
+    expect(payOrRefuse).not.toHaveBeenCalled();
     fetchMock.mockRestore();
+  });
+
+  test("MPP x402 BLOCK skips settle", async () => {
+    const inv = invoice("x402");
+    jest.spyOn(MPPClient.prototype, "requestQuote").mockResolvedValue(quote);
+    jest.spyOn(MPPClient.prototype, "createInvoice").mockResolvedValue(inv);
+    const settle = jest.spyOn(MPPClient.prototype, "settleInvoice");
+    setVet402CheckForTests(
+      jest.fn().mockResolvedValue({
+        recommendation: "BLOCK",
+        reasonCodes: ["payee_recommendation_block"],
+        verifiedTerms: null,
+        resourceId: "res-block",
+        evidenceUrl: "https://vet402.com/observatory/e/res-block",
+        retrievedAt: new Date().toISOString(),
+        scoredAt: new Date().toISOString(),
+      }),
+    );
+
+    const result = await executePayment(
+      {
+        protocol: "mpp",
+        action: "pay",
+        amount: "1",
+        currency: "USDC",
+        recipient: "https://merchant.example/mpp",
+        gateway: "mpp",
+        network: "base",
+      },
+      "web_api",
+    );
+
+    expect(result.success).toBe(false);
+    expect(settle).toHaveBeenCalledTimes(0);
+    expect(retrieveAndDecrypt).not.toHaveBeenCalled();
   });
 
   test("MPP non-x402 BLOCK skips settle", async () => {

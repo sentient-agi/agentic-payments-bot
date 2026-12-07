@@ -1,3 +1,4 @@
+# Modified in this fork: ignores artifacts/
 # Rust artifacts
 target/
 */target/

@@ -7,7 +7,7 @@
 > A tri-protocol (x402 + AP2 + MPP) agentic payment service for Open Agent Skills Ecosystem (including OpenClaw, Claude Code, Codex, Junie, OpenCode, GitHub Copilot, Gemini CLI, etc.),
 > with web3 & web2 gateway support, EIP-3009 signed stablecoin authorizations (Viem), AWS KMS key management, policy engine compliance, audit trail, and human-in-the-loop confirmation.
 
-> **About this fork.** It adds a vet402 check before payment signing. Before the bot signs an x402, AP2 or MPP payment, it asks vet402 (https://vet402.com) what vet402's public purchase record shows for that seller. When the check refuses, no signature is requested. The code is in `src/protocols/x402/vet402-pay-or-refuse.ts`, `src/protocols/vet402/vet402-check-url.ts` and `src/protocols/mpp/client.ts`, and the settings are the `vet402` blocks in `config/default.yaml`. Decisions go to the file named by `decision_store`. The check sends the payment URL to vet402.com, as documented at https://vet402.com/docs/api. Tests: `npx jest` (network calls are mocked).
+> **About this fork.** It adds a vet402 check before payment signing. Before the bot signs an x402, AP2 or MPP payment, it asks vet402 (https://vet402.com) what vet402's public purchase record shows for that seller. When the check refuses, no signature is requested. The code is in `src/protocols/x402/vet402-pay-or-refuse.ts`, `src/protocols/vet402/vet402-check-url.ts` and `src/protocols/mpp/client.ts`, and the settings are the `vet402` blocks in `config/default.yaml`. On the x402 path, payOrRefuse writes each decision to the file named by `decision_store`. The AP2 and MPP paths record the check in the audit log. The check sends the payment URL to vet402.com, as documented at https://vet402.com/docs/api. Tests: `npx jest` (network calls are mocked).
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-blue.svg)](https://www.typescriptlang.org/)
 [![OpenClaw Skill](https://img.shields.io/badge/OpenClaw-Skill-ff6b35.svg)](https://openclaw.ai)
@@ -337,8 +337,10 @@ User/Agent input
 The local demo and jest use `config/demo.yaml` (vet402 check on, `unknown_seller_demo: pay_fn_allow_unknown`, local AES keys). `config/default.yaml` has the vet402 blocks and leaves attestation off.
 
 ```bash
-npm run cli -- --config config/demo.yaml
+npm install && npm run build && npm run cli -- --config config/demo.yaml demo
 ```
+
+The `demo` command runs in dry-run mode and does not reach vet402. To exercise the vet402 paths, run `npx jest`.
 
 ### Usage
 

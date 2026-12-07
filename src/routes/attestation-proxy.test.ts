@@ -139,7 +139,7 @@ describe("attestation proxy", () => {
       const resp = await realFetch(`http://127.0.0.1:${srv.port}/attest/resource`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resource: "https://market.datapackvibe.com/x402/assistant-ib26-weather-10-187" }),
+        body: JSON.stringify({ resource: "https://seller.example/x402/weather" }),
       });
       expect(resp.status).toBe(403);
       const json = (await resp.json()) as { error?: string; vet402Recommendation?: string };

@@ -5,7 +5,7 @@ import { AP2Client } from "./protocols/ap2/client";
 import { setVet402CheckForTests } from "./protocols/vet402/vet402-check-url";
 
 const BLOCK_URL =
-  "https://market.datapackvibe.com/x402/assistant-ib26-weather-10-187";
+  "https://seller.example/x402/weather";
 
 describe("executePayment AP2 vet402", () => {
   beforeAll(() => {

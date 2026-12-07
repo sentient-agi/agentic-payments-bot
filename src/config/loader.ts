@@ -1,3 +1,4 @@
+// Modified in this fork to add the vet402 pre-payment check (see README).
 // Configuration Loader & Types
 //
 import * as fs from "fs";
