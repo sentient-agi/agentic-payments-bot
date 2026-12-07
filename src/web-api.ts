@@ -1,4 +1,4 @@
-// Modified in this fork to add the vet402 pre-payment check (see README).
+// Modified in this fork to register the optional attestation route (see README).
 // Web API (Express)
 //
 import "dotenv/config";
