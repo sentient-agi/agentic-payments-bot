@@ -1,3 +1,4 @@
+// Modified in this fork to register the optional attestation route (see README).
 // Web API (Express)
 //
 import "dotenv/config";
@@ -19,6 +20,7 @@ import {
 } from "./protocols/x402/server";
 import { ap2Router } from "./protocols/ap2/server";
 import { mppRouter } from "./protocols/mpp/server";
+import { registerAttestationRoutes } from "./routes/attestation-proxy";
 
 const configPath = process.env.CONFIG_PATH ?? "config/default.yaml";
 bootstrap(configPath);
@@ -28,6 +30,10 @@ const logger = getLogger();
 const app = express();
 
 app.use(express.json());
+
+// src/index.ts has no Express app, so the attestation route is registered here, right after bootstrap.
+// The route is not added when attestation.enabled is false or attest_api_url is unset.
+registerAttestationRoutes(app);
 
 // ── CORS ────────────────────────────────────────────────────────────────────
 

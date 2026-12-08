@@ -1,3 +1,4 @@
+// Modified in this fork to add the vet402 pre-payment check (see README).
 // MPP — Machine Payments Protocol — Client.
 //
 // Paying for external services that expose an MPP endpoint.
@@ -9,6 +10,7 @@ import { getConfig } from "../../config/loader";
 import { getLogger } from "../../logging/logger";
 import { auditLog } from "../../db/audit";
 import { retrieveAndDecrypt } from "../../kms/aws-kms";
+import { consumeMppVet402GatePassed } from "./vet402-gate-pass";
 import { signEip3009TransferAuthorization } from "../x402/eip3009";
 import type { X402PaymentPayload } from "../x402/client";
 import type { PaymentIntent } from "../router";
@@ -238,6 +240,16 @@ export class MPPClient {
       case "x402": {
         if (!invoice.network || !invoice.asset || !invoice.pay_to) {
           throw new Error("MPP x402 rail requires network/asset/pay_to in invoice");
+        }
+        const cfg = getConfig();
+        /* Second guard: fail only when vet402 is enabled and no gate pass mark exists (the allow path settles normally). */
+        if (
+          cfg.protocols.mpp?.vet402?.enabled &&
+          !consumeMppVet402GatePassed(invoice.invoice_id)
+        ) {
+          throw new Error(
+            "MPP x402 signing requires vet402 gate pass mark from executeMPPClientPayment",
+          );
         }
         const alias = options.walletKeyAlias ?? "default_wallet";
         const privateKey = (await retrieveAndDecrypt(alias)) as Hex;
