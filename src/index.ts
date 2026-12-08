@@ -33,6 +33,7 @@ import {
 } from "./db/transactions";
 import { retrieveAndDecrypt } from "./kms/aws-kms";
 import { runVet402AllowViaPay, runVet402PayOrRefuse } from "./protocols/x402/vet402-pay-or-refuse";
+import { x402AmountUsd } from "./protocols/x402/amount";
 import { runVet402CheckUrl } from "./protocols/vet402/vet402-check-url";
 import { markMppVet402GatePassed } from "./protocols/mpp/vet402-gate-pass";
 import type { Address, Hash, Hex } from "viem";
@@ -396,10 +397,7 @@ async function executeX402ClientPayment(
     network: details.network,
   });
 
-  const amountUsd = estimateUsdAmount(
-    Number(details.maxAmountRequired),
-    details.asset ?? "USDC",
-  );
+  const amountUsd = x402AmountUsd(details.maxAmountRequired, details.asset);
   const vet402Ctx = {
     intent,
     walletKeyAlias,

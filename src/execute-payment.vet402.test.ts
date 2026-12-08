@@ -87,6 +87,8 @@ describe("executePayment vet402 x402", () => {
     expect(payOrRefuse).toHaveBeenCalledTimes(1);
     expect(payOrRefuse.mock.calls[0][0].policy).toEqual({ requireVet402Allow: true });
     expect(payOrRefuse.mock.calls[0][0].payee).toBe(PAYEE);
+    // maxAmountRequired "1000000" is 1 USDC in atomic units, not one million dollars.
+    expect(payOrRefuse.mock.calls[0][0].amountUsd).toBe(1);
   });
 
   test("executePayment x402 ALLOW: self paywall + pay_fn_allow_unknown", async () => {

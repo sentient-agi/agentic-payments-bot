@@ -1,5 +1,6 @@
 import type { CheckResult } from "vet402";
 import { getConfig } from "../../config/loader";
+import { esmImport } from "./esm-import";
 import { auditLog } from "../../db/audit";
 
 type CheckFn = (url: string, opts?: { apiUrl?: string; fetch?: typeof fetch }) => Promise<CheckResult>;
@@ -19,7 +20,7 @@ async function loadCheck(): Promise<CheckFn> {
   if (process.env.JEST_WORKER_ID) {
     throw new Error("vet402 check override was not set; refusing to call the network from jest");
   }
-  const mod = await import("vet402");
+  const mod = await esmImport<typeof import("vet402")>("vet402");
   return mod.check;
 }
 

@@ -1,5 +1,6 @@
 import type { PayOrRefuseResult, PayResult } from "@vet402/sdk";
 import { getConfig } from "../../config/loader";
+import { esmImport } from "../vet402/esm-import";
 import { getLogger } from "../../logging/logger";
 import { auditLog } from "../../db/audit";
 import { createLazyPayerAccount } from "./vet402-lazy-signer";
@@ -60,15 +61,14 @@ function assertNotUnmockedJest(what: string): void {
 async function loadPayOrRefuse(): Promise<PayOrRefuseFn> {
   if (payOrRefuseOverride) return payOrRefuseOverride;
   assertNotUnmockedJest("payOrRefuse");
-  // vet402 ships only an ESM import export. This bot builds as CommonJS, so it cannot require() it.
-  const mod = await import("vet402/buyer");
+  const mod = await esmImport<typeof import("vet402/buyer")>("vet402/buyer");
   return mod.payOrRefuse as PayOrRefuseFn;
 }
 
 async function loadPay(): Promise<PayFn> {
   if (payOverride) return payOverride;
   assertNotUnmockedJest("pay");
-  const mod = await import("@vet402/sdk");
+  const mod = await esmImport<typeof import("@vet402/sdk")>("@vet402/sdk");
   return mod.pay as PayFn;
 }
 

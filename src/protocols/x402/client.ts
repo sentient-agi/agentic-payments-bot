@@ -1,3 +1,4 @@
+// Modified in this fork to add the vet402 pre-payment check (see README).
 // x402 Protocol Client
 // Based on the x402 protocol spec [[1]](https://github.com/coinbase/x402) [[2]](https://docs.cdp.coinbase.com/x402/welcome),
 // x402 uses `HTTP 402` with `X-PAYMENT` / `X-PAYMENT-RESPONSE` headers
@@ -86,6 +87,12 @@ export class X402Client {
         });
         return null;
       }
+
+      // x402 v2 sellers put the offers in a base64 PAYMENT-REQUIRED header, and
+      // v1 sellers in a body `accepts` array. Read those before the legacy shape.
+      // (Modified in this fork so the vet402 check gets the seller's payTo.)
+      const standard = await readStandardOffer(response.clone(), this.defaultNetwork);
+      if (standard) return standard;
 
       // Parse 402 response — payment details are in the response body or headers
       const paymentHeader = response.headers.get("X-PAYMENT");
@@ -222,5 +229,50 @@ export class X402Client {
     };
     logger.debug("x402: Settlement verification", { txHash, verified: result.verified });
     return result;
+  }
+}
+
+const NETWORK_ALIASES: Record<string, string> = {
+  "eip155:8453": "base",
+  "eip155:84532": "base-sepolia",
+};
+
+function pickOffer(accepts: unknown, network: string): X402PaymentDetails | null {
+  if (!Array.isArray(accepts)) return null;
+  const offers = accepts.filter(
+    (o): o is Record<string, unknown> => !!o && typeof o === "object" && o.scheme === "exact",
+  );
+  const named = (o: Record<string, unknown>) =>
+    NETWORK_ALIASES[String(o.network)] ?? String(o.network);
+  const offer = offers.find((o) => named(o) === network) ?? offers.find((o) => named(o).startsWith("base"));
+  if (!offer || typeof offer.payTo !== "string") return null;
+  return {
+    ...(offer as object),
+    network: named(offer),
+    payTo: offer.payTo,
+    asset: typeof offer.asset === "string" ? offer.asset : undefined,
+    maxAmountRequired: String(offer.amount ?? offer.maxAmountRequired ?? ""),
+  } as unknown as X402PaymentDetails;
+}
+
+async function readStandardOffer(
+  response: Response,
+  network: string,
+): Promise<X402PaymentDetails | null> {
+  const header = response.headers.get("PAYMENT-REQUIRED");
+  if (header) {
+    try {
+      const decoded = JSON.parse(Buffer.from(header, "base64").toString("utf-8"));
+      const offer = pickOffer(decoded?.accepts, network);
+      if (offer) return offer;
+    } catch {
+      // fall through to the body
+    }
+  }
+  try {
+    const body = await response.json();
+    return pickOffer(body?.accepts, network);
+  } catch {
+    return null;
   }
 }
